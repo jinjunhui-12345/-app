@@ -1,0 +1,206 @@
+{
+  "entities": {
+    "WrongQuestionRecord": {
+      "title": "WrongQuestionRecord",
+      "description": "Tracks a multiple-choice question that the user answered incorrectly, including mistake count and mastery status.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the owner."
+        },
+        "questionId": {
+          "type": "string",
+          "description": "Deterministic question identifier matching document ID (e.g., ch01_q01)."
+        },
+        "chapterIndex": {
+          "type": "integer",
+          "description": "Zero-based chapter index (0..13)."
+        },
+        "chapterTitle": {
+          "type": "string",
+          "description": "Chapter title in Chinese."
+        },
+        "questionIndex": {
+          "type": "integer",
+          "description": "Zero-based question index within the chapter's choice section."
+        },
+        "stem": {
+          "type": "string",
+          "description": "Question stem text."
+        },
+        "lastSelectedIndex": {
+          "type": "integer",
+          "description": "Zero-based index of the user's most recent wrong selection."
+        },
+        "correctIndex": {
+          "type": "integer",
+          "description": "Zero-based index of the correct option."
+        },
+        "wrongCount": {
+          "type": "integer",
+          "description": "Total number of times answered incorrectly."
+        },
+        "mastered": {
+          "type": "boolean",
+          "description": "Whether the user has mastered this mistake."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when first recorded."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated."
+        }
+      },
+      "required": [
+        "userId",
+        "questionId",
+        "chapterIndex",
+        "chapterTitle",
+        "questionIndex",
+        "stem",
+        "lastSelectedIndex",
+        "correctIndex",
+        "wrongCount",
+        "mastered",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "QuizSessionRecord": {
+      "title": "QuizSessionRecord",
+      "description": "Stores a completed quiz practice session for score history and analytics.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the owner."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["chapter", "random", "wrong_review"],
+          "description": "Practice mode identifier."
+        },
+        "chapterIndex": {
+          "type": "integer",
+          "description": "Zero-based chapter index, or -1 for cross-chapter modes."
+        },
+        "chapterTitle": {
+          "type": "string",
+          "description": "Display label for the chapter or practice mode."
+        },
+        "totalCount": {
+          "type": "integer",
+          "description": "Number of questions in this session."
+        },
+        "correctCount": {
+          "type": "integer",
+          "description": "Number of questions answered correctly."
+        },
+        "accuracyPercent": {
+          "type": "integer",
+          "description": "Accuracy percentage (0..100)."
+        },
+        "durationSeconds": {
+          "type": "integer",
+          "description": "Elapsed time in seconds."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when session was saved."
+        }
+      },
+      "required": [
+        "userId",
+        "mode",
+        "chapterIndex",
+        "chapterTitle",
+        "totalCount",
+        "correctCount",
+        "accuracyPercent",
+        "durationSeconds",
+        "createdAt"
+      ]
+    },
+    "ChapterStatRecord": {
+      "title": "ChapterStatRecord",
+      "description": "Aggregated per-chapter practice accuracy and attempt statistics.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the owner."
+        },
+        "chapterIndex": {
+          "type": "integer",
+          "description": "Zero-based chapter index (0..13)."
+        },
+        "chapterTitle": {
+          "type": "string",
+          "description": "Chapter title."
+        },
+        "answeredTotal": {
+          "type": "integer",
+          "description": "Cumulative questions answered in this chapter."
+        },
+        "correctTotal": {
+          "type": "integer",
+          "description": "Cumulative questions answered correctly in this chapter."
+        },
+        "bestAccuracy": {
+          "type": "integer",
+          "description": "Highest session accuracy percent achieved (0..100)."
+        },
+        "lastAccuracy": {
+          "type": "integer",
+          "description": "Most recent session accuracy percent (0..100)."
+        },
+        "attemptCount": {
+          "type": "integer",
+          "description": "Number of completed sessions for this chapter."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated."
+        }
+      },
+      "required": [
+        "userId",
+        "chapterIndex",
+        "chapterTitle",
+        "answeredTotal",
+        "correctTotal",
+        "bestAccuracy",
+        "lastAccuracy",
+        "attemptCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/wrong_questions/{questionId}": {
+      "schema": { "$ref": "#/entities/WrongQuestionRecord" },
+      "description": "Per-user wrong multiple-choice question records."
+    },
+    "/users/{userId}/quiz_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/QuizSessionRecord" },
+      "description": "Per-user completed quiz session score records."
+    },
+    "/users/{userId}/chapter_stats/{chapterStatId}": {
+      "schema": { "$ref": "#/entities/ChapterStatRecord" },
+      "description": "Per-user aggregated chapter performance statistics."
+    }
+  }
+}

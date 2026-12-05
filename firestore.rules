@@ -1,0 +1,122 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidWrongQuestion(data, userId, questionId) {
+      return data.userId is string && data.userId == userId &&
+             data.questionId is string && data.questionId == questionId &&
+             data.chapterIndex is int && data.chapterIndex >= 0 && data.chapterIndex <= 100 &&
+             data.chapterTitle is string && data.chapterTitle.size() >= 1 && data.chapterTitle.size() <= 100 &&
+             data.questionIndex is int && data.questionIndex >= 0 && data.questionIndex <= 1000 &&
+             data.stem is string && data.stem.size() >= 1 && data.stem.size() <= 2000 &&
+             data.lastSelectedIndex is int && data.lastSelectedIndex >= 0 && data.lastSelectedIndex <= 10 &&
+             data.correctIndex is int && data.correctIndex >= -1 && data.correctIndex <= 10 &&
+             data.wrongCount is int && data.wrongCount >= 1 && data.wrongCount <= 100000 &&
+             data.mastered is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidQuizSession(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.mode is string && (data.mode == 'chapter' || data.mode == 'random' || data.mode == 'wrong_review') &&
+             data.chapterIndex is int && data.chapterIndex >= -1 && data.chapterIndex <= 100 &&
+             data.chapterTitle is string && data.chapterTitle.size() >= 1 && data.chapterTitle.size() <= 100 &&
+             data.totalCount is int && data.totalCount >= 1 && data.totalCount <= 1000 &&
+             data.correctCount is int && data.correctCount >= 0 && data.correctCount <= data.totalCount &&
+             data.accuracyPercent is int && data.accuracyPercent >= 0 && data.accuracyPercent <= 100 &&
+             data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 86400 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidChapterStat(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.chapterIndex is int && data.chapterIndex >= 0 && data.chapterIndex <= 100 &&
+             data.chapterTitle is string && data.chapterTitle.size() >= 1 && data.chapterTitle.size() <= 100 &&
+             data.answeredTotal is int && data.answeredTotal >= 1 && data.answeredTotal <= 1000000 &&
+             data.correctTotal is int && data.correctTotal >= 0 && data.correctTotal <= data.answeredTotal &&
+             data.bestAccuracy is int && data.bestAccuracy >= 0 && data.bestAccuracy <= 100 &&
+             data.lastAccuracy is int && data.lastAccuracy >= 0 && data.lastAccuracy <= 100 &&
+             data.attemptCount is int && data.attemptCount >= 1 && data.attemptCount <= 100000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      match /wrong_questions/{questionId} {
+        allow get: if isOwner(userId) && isValidId(questionId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(questionId) &&
+                         incoming().keys().hasAll(['userId', 'questionId', 'chapterIndex', 'chapterTitle', 'questionIndex', 'stem', 'lastSelectedIndex', 'correctIndex', 'wrongCount', 'mastered', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'questionId', 'chapterIndex', 'chapterTitle', 'questionIndex', 'stem', 'lastSelectedIndex', 'correctIndex', 'wrongCount', 'mastered', 'createdAt', 'updatedAt']) &&
+                         isValidWrongQuestion(incoming(), userId, questionId);
+        allow update: if isOwner(userId) &&
+                         isValidId(questionId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().questionId == existing().questionId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidWrongQuestion(incoming(), userId, questionId) &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['lastSelectedIndex', 'wrongCount', 'mastered', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['mastered', 'updatedAt'])
+                         );
+        allow delete: if isOwner(userId) && isValidId(questionId);
+      }
+
+      match /quiz_sessions/{sessionId} {
+        allow get: if isOwner(userId) && isValidId(sessionId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(sessionId) &&
+                         incoming().keys().hasAll(['userId', 'mode', 'chapterIndex', 'chapterTitle', 'totalCount', 'correctCount', 'accuracyPercent', 'durationSeconds', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'mode', 'chapterIndex', 'chapterTitle', 'totalCount', 'correctCount', 'accuracyPercent', 'durationSeconds', 'createdAt']) &&
+                         isValidQuizSession(incoming(), userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(sessionId);
+      }
+
+      match /chapter_stats/{chapterStatId} {
+        allow get: if isOwner(userId) && isValidId(chapterStatId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(chapterStatId) &&
+                         incoming().keys().hasAll(['userId', 'chapterIndex', 'chapterTitle', 'answeredTotal', 'correctTotal', 'bestAccuracy', 'lastAccuracy', 'attemptCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'chapterIndex', 'chapterTitle', 'answeredTotal', 'correctTotal', 'bestAccuracy', 'lastAccuracy', 'attemptCount', 'createdAt', 'updatedAt']) &&
+                         isValidChapterStat(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(chapterStatId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().chapterIndex == existing().chapterIndex &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidChapterStat(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['chapterTitle', 'answeredTotal', 'correctTotal', 'bestAccuracy', 'lastAccuracy', 'attemptCount', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(chapterStatId);
+      }
+    }
+  }
+}

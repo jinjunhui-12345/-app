@@ -1,0 +1,6 @@
+{
+  "name": "细胞题库",
+  "description": "医学细胞生物学选择题章节练习、错题记录与成绩分析应用",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
